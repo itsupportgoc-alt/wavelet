@@ -138,6 +138,17 @@ pub fn clean_leftover() {}
 mod tests {
     use super::*;
 
+    /// Real network: the published release is readable and names both downloads.
+    #[test]
+    #[ignore]
+    fn reads_the_published_release() {
+        let rel = check().expect("release readable");
+        println!("newest {} page {} exe {} apk {}", rel.version, rel.page, rel.exe, rel.apk);
+        assert!(!rel.version.is_empty());
+        assert!(rel.exe.ends_with(".exe"), "{}", rel.exe);
+        assert!(rel.apk.ends_with(".apk"), "{}", rel.apk);
+    }
+
     #[test]
     fn version_order() {
         assert!(is_newer("0.11.1", "0.11.2"));
