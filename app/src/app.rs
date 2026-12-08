@@ -1430,6 +1430,11 @@ impl WaveletApp {
                     let mut area = ScrollArea::vertical().id_salt(key).auto_shrink([false, false]);
                     if let Some(y) = glide {
                         area = area.vertical_scroll_offset(y);
+                    } else if let Ok(v) = std::env::var("WAVELET_SHOT_SCROLL") {
+                        // Testing hook, like WAVELET_SHOT_VIEW: open the page part-way down in a screenshot.
+                        if let Ok(off) = v.trim().parse::<f32>() {
+                            area = area.vertical_scroll_offset(off);
+                        }
                     }
                     let out = area.show(ui, |ui| {
                         Frame::new().inner_margin(Margin { left: 16, right: 16, top: 0, bottom: 24 }).show(ui, |ui| {

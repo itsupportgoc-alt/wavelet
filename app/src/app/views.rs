@@ -175,7 +175,26 @@ impl WaveletApp {
         ui.label(RichText::new(title).font(bold(if phone { 20.0 } else { 22.0 })));
         ui.add_space(if phone { 6.0 } else { 8.0 });
         let gap = if phone { 8.0 } else { 12.0 };
-        let cols = if phone { 2 } else { (((w + gap) / (180.0 + gap)).floor() as usize).max(2) };
+        if phone {
+            // One row that slides sideways with the next card peeking in, as on Spotify's phone.
+            let cw = (w * 0.44).clamp(128.0, 186.0);
+            egui::ScrollArea::horizontal()
+                .id_salt(("shelf", title))
+                .auto_shrink([false, true])
+                .drag_to_scroll(true)
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = gap;
+                        for it in &items {
+                            self.card(ui, it, cw);
+                        }
+                    });
+                });
+            ui.add_space(12.0);
+            return;
+        }
+        let cols = (((w + gap) / (180.0 + gap)).floor() as usize).max(2);
         let cw = (w - gap * (cols as f32 - 1.0)) / cols as f32;
         let take = if wrap { items.len() } else { cols.min(items.len()) };
         for row in items[..take].chunks(cols) {
