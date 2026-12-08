@@ -177,20 +177,29 @@ impl WaveletApp {
         let gap = if phone { 8.0 } else { 12.0 };
         if phone {
             // One row that slides sideways with the next card peeking in, as on Spotify's phone.
+            // The row runs out under the screen edges so the peeking card is cut by the edge and
+            // not by the page's side margin: the child below undoes that margin, and the cards
+            // start back at it so the first one still lines up with everything else.
+            // The row runs out under the screen edges: it keeps the page's column, but its
+            // drawing area is widened past the side margin so the peeking card is cut by the edge
+            // of the screen and not by the margin.
+            let bleed = 16.0;
             let cw = (w * 0.44).clamp(128.0, 186.0);
-            egui::ScrollArea::horizontal()
+            let row = egui::ScrollArea::horizontal()
                 .id_salt(("shelf", title))
                 .auto_shrink([false, true])
                 .drag_to_scroll(true)
                 .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                 .show(ui, |ui| {
+                    ui.set_clip_rect(ui.clip_rect().expand2(vec2(bleed, 0.0)));
+                    ui.spacing_mut().item_spacing.x = gap;
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = gap;
                         for it in &items {
                             self.card(ui, it, cw);
                         }
                     });
                 });
+            self.shelf_rects.push(row.inner_rect);
             ui.add_space(12.0);
             return;
         }

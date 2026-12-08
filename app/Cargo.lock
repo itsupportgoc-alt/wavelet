@@ -4041,7 +4041,7 @@ dependencies = [
 
 [[package]]
 name = "wavelet"
-version = "0.11.3"
+version = "0.11.4"
 dependencies = [
  "dirs",
  "eframe",

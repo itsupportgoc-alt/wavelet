@@ -255,6 +255,11 @@ pub struct WaveletApp {
     frames: u32,
     shot_requested: bool,
     fling: Fling,
+    /// The shelf rows drawn in the last phone frame, and where the finger went down when it did so
+    /// on one, so a sideways swipe on a row can be told apart from a swipe on the page.
+    shelf_rects: Vec<Rect>,
+    shelf_press: Option<Pos2>,
+    shelf_swipe: bool,
 
     /// Update check: 0 not asked yet, 1 asking, 2 up to date, 3 newer version found, 4 failed.
     update_state: u8,
@@ -345,6 +350,9 @@ impl WaveletApp {
             frames: 0,
             shot_requested: false,
             fling: Fling::default(),
+            shelf_rects: Vec::new(),
+            shelf_press: None,
+            shelf_swipe: false,
             update_state: 0,
             update_latest: None,
             update_msg: None,
@@ -1374,6 +1382,24 @@ impl WaveletApp {
 
     /// Phone layout: tabs at the bottom, a mini player above them, no sidebar.
     fn phone_ui(&mut self, ctx: &Context) {
+        // A sideways swipe that starts on a shelf belongs to that row: the page underneath must not
+        // drag or glide with it. The rows are known from the frame before, which is where a swipe
+        // has to begin anyway.
+        let (pos, down, pressed) = ctx.input(|i| (i.pointer.interact_pos(), i.pointer.primary_down(), i.pointer.primary_pressed()));
+        if pressed {
+            self.shelf_press = pos.filter(|p| self.shelf_rects.iter().any(|r| r.contains(*p)));
+            self.shelf_swipe = false;
+        }
+        if !down {
+            self.shelf_press = None;
+            self.shelf_swipe = false;
+        } else if let (Some(start), Some(now)) = (self.shelf_press, pos) {
+            let d = now - start;
+            if d.x.abs() > 4.0 && d.x.abs() > d.y.abs() {
+                self.shelf_swipe = true;
+            }
+        }
+        let shelf_swipe = self.shelf_swipe;
         let top_inset: i8 = if cfg!(target_os = "android") { 30 } else { 0 };
         egui::TopBottomPanel::bottom("tabs")
             .exact_height(56.0)
@@ -1413,6 +1439,11 @@ impl WaveletApp {
                         self.fling.vel = 0.0;
                         self.fling.drag_vel = 0.0;
                     }
+                    if shelf_swipe {
+                        // The finger is moving a shelf row, not the page: no glide from it.
+                        self.fling.vel = 0.0;
+                        self.fling.drag_vel = 0.0;
+                    }
                     let mut glide: Option<f32> = None;
                     if same && self.fling.vel != 0.0 {
                         if down {
@@ -1427,7 +1458,10 @@ impl WaveletApp {
                             ui.ctx().request_repaint();
                         }
                     }
-                    let mut area = ScrollArea::vertical().id_salt(key).auto_shrink([false, false]);
+                    let mut area = ScrollArea::vertical()
+                        .id_salt(key)
+                        .auto_shrink([false, false])
+                        .drag_to_scroll(!shelf_swipe);
                     if let Some(y) = glide {
                         area = area.vertical_scroll_offset(y);
                     } else if let Ok(v) = std::env::var("WAVELET_SHOT_SCROLL") {
@@ -1439,6 +1473,7 @@ impl WaveletApp {
                     let out = area.show(ui, |ui| {
                         Frame::new().inner_margin(Margin { left: 16, right: 16, top: 0, bottom: 24 }).show(ui, |ui| {
                             ui.set_width(ui.available_width());
+                            self.shelf_rects.clear();
                             self.view_content_safe(ui);
                         });
                     });
@@ -1449,7 +1484,7 @@ impl WaveletApp {
                             self.fling.vel = 0.0;
                         }
                     }
-                    if same && down {
+                    if same && down && !shelf_swipe {
                         if !self.fling.was_down {
                             self.fling.drag_vel = 0.0;
                         }
