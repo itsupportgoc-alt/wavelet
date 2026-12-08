@@ -19,24 +19,41 @@ pub fn draw_art_left_rounded(p: &Painter, r: Rect, art: &Art, rad: f32, outside:
     let a = p.with_clip_rect(r.intersect(p.clip_rect()));
     draw_art(&a, r, art);
     if rad > 0.5 {
-        corner_wedge(&a, pos2(r.left(), r.top()), rad, outside, true);
-        corner_wedge(&a, pos2(r.left(), r.bottom()), rad, outside, false);
+        corner_wedge(&a, pos2(r.left(), r.top()), rad, outside, 1.0, 1.0);
+        corner_wedge(&a, pos2(r.left(), r.bottom()), rad, outside, 1.0, -1.0);
+    }
+}
+
+/// Draws a cover clipped to all four rounded corners. `outside` is the colour of the
+/// background it sits on, painted back over the corner slivers the cover would poke into.
+pub fn draw_art_rounded(p: &Painter, r: Rect, art: &Art, rad: f32, outside: Color32) {
+    let a = p.with_clip_rect(r.intersect(p.clip_rect()));
+    draw_art(&a, r, art);
+    if rad > 0.5 {
+        corner_wedge(&a, r.min, rad, outside, 1.0, 1.0);
+        corner_wedge(&a, pos2(r.right(), r.top()), rad, outside, -1.0, 1.0);
+        corner_wedge(&a, r.left_bottom(), rad, outside, 1.0, -1.0);
+        corner_wedge(&a, r.right_bottom(), rad, outside, -1.0, -1.0);
     }
 }
 
 /// The sliver between a square corner and the rounded one that cuts it away.
-fn corner_wedge(p: &Painter, corner: Pos2, rad: f32, fill: Color32, top: bool) {
+/// `sx` and `sy` point from the corner into the shape.
+fn corner_wedge(p: &Painter, corner: Pos2, rad: f32, fill: Color32, sx: f32, sy: f32) {
     let n = 6;
-    let cy = if top { corner.y + rad } else { corner.y - rad };
-    let cx = corner.x + rad;
+    let c = pos2(corner.x + sx * rad, corner.y + sy * rad);
+    let a0 = f32::atan2(0.0, -sx);
+    let a1 = f32::atan2(-sy, 0.0);
+    let mut d = a1 - a0;
+    if d > std::f32::consts::PI {
+        d -= std::f32::consts::TAU;
+    } else if d < -std::f32::consts::PI {
+        d += std::f32::consts::TAU;
+    }
     let mut pts = vec![corner];
     for i in 0..=n {
-        let a = if top {
-            std::f32::consts::PI * 1.5 - std::f32::consts::FRAC_PI_2 * i as f32 / n as f32
-        } else {
-            std::f32::consts::FRAC_PI_2 + std::f32::consts::FRAC_PI_2 * i as f32 / n as f32
-        };
-        pts.push(pos2(cx + rad * a.cos(), cy + rad * a.sin()));
+        let a = a0 + d * i as f32 / n as f32;
+        pts.push(pos2(c.x + rad * a.cos(), c.y + rad * a.sin()));
     }
     p.add(Shape::convex_polygon(pts, fill, Stroke::NONE));
 }
@@ -93,13 +110,18 @@ pub fn nav_item(ui: &mut Ui, label: &str, sel: bool, icon: impl Fn(&Painter, Pos
 pub fn lib_row(ui: &mut Ui, title: &str, sub: &str, art: Art, sel: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 60.0), Sense::click());
     let p = ui.painter().clone();
-    if sel {
-        p.rect_filled(r, cr(6), Color32::from_rgb(42, 42, 42));
+    let bg = if sel {
+        Color32::from_rgb(42, 42, 42)
     } else if resp.hovered() {
-        p.rect_filled(r, cr(6), Color32::from_rgb(30, 30, 30));
+        Color32::from_rgb(30, 30, 30)
+    } else {
+        PANEL
+    };
+    if sel || resp.hovered() {
+        p.rect_filled(r, cr(6), bg);
     }
     let cv = Rect::from_min_size(pos2(r.left() + 8.0, r.center().y - 22.0), vec2(44.0, 44.0));
-    draw_art(&p, cv, &art);
+    draw_art_rounded(&p, cv, &art, 4.0, bg);
     let tw = r.width() - 72.0;
     fit_text(&p, pos2(cv.right() + 12.0, r.center().y - 1.0), Align2::LEFT_BOTTOM, title, reg(15.0), TEXT, tw);
     fit_text(&p, pos2(cv.right() + 12.0, r.center().y + 2.0), Align2::LEFT_TOP, sub, reg(12.5), SUBTLE, tw);

@@ -227,13 +227,14 @@ impl WaveletApp {
         let h = if small { w + 40.0 } else { w + 50.0 };
         let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
         let p = ui.painter().clone();
+        let bg = if resp.hovered() { Color32::from_rgb(39, 39, 39) } else { PANEL };
         if resp.hovered() {
-            p.rect_filled(r, cr(8), Color32::from_rgb(39, 39, 39));
+            p.rect_filled(r, cr(8), bg);
         }
         let pad = if small { 8.0 } else { 10.0 };
         let cvr = Rect::from_min_size(r.min + vec2(pad, pad), vec2(w - 2.0 * pad, w - 2.0 * pad));
         p.rect_filled(cvr.translate(vec2(0.0, 4.0)), cr(6), Color32::from_black_alpha(60));
-        draw_art(&p, cvr, &it.art);
+        draw_art_rounded(&p, cvr, &it.art, 6.0, bg);
         fit_text(&p, pos2(cvr.left(), cvr.bottom() + if small { 8.0 } else { 10.0 }), Align2::LEFT_TOP, &it.title, bold(if small { 13.5 } else { 15.0 }), TEXT, cvr.width());
         fit_text(&p, pos2(cvr.left(), cvr.bottom() + if small { 26.0 } else { 31.0 }), Align2::LEFT_TOP, &it.subtitle, reg(if small { 11.5 } else { 13.0 }), SUBTLE, cvr.width());
         if resp.hovered() {

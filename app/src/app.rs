@@ -1558,10 +1558,11 @@ impl WaveletApp {
         };
         let body = ui.interact(r, Id::new("mini_body"), Sense::click());
         // A plain dark card the height of one list row, as on Spotify's phone player.
-        p.rect_filled(r, cr(6), Color32::from_rgb(40, 40, 40));
+        let bg = Color32::from_rgb(40, 40, 40);
+        p.rect_filled(r, cr(6), bg);
         let cv = Rect::from_min_size(pos2(r.left() + 5.0, r.center().y - 21.0), vec2(42.0, 42.0));
         let art = self.art_for(&t);
-        draw_art(&p, cv, &art);
+        draw_art_rounded(&p, cv, &art, 4.0, bg);
         let tw = r.width() - 52.0 - 88.0;
         fit_text(&p, pos2(cv.right() + 10.0, r.center().y - 1.0), Align2::LEFT_BOTTOM, &t.title, bold(13.0), TEXT, tw);
         fit_text(&p, pos2(cv.right() + 10.0, r.center().y + 1.0), Align2::LEFT_TOP, &t.artist, reg(11.0), SUBTLE, tw);
@@ -1876,7 +1877,7 @@ impl WaveletApp {
         if let Some(t) = &cur {
             let cv = Rect::from_min_size(pos2(r.left(), r.center().y - 30.0), vec2(60.0, 60.0));
             let art = self.art_for(t);
-            draw_art(&p, cv, &art);
+            draw_art_rounded(&p, cv, &art, 4.0, BG);
             let tw = left_w - 120.0;
             if t.preview {
                 let lr = p.text(pos2(cv.right() + 14.0, r.center().y + 20.0), Align2::LEFT_TOP, "Preview · Full song on Spotify", reg(11.5), ACCENT);
