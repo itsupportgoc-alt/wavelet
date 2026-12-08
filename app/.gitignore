@@ -1,0 +1,12 @@
+/target
+/android/target
+/tmp
+/shots
+/dist/*
+!/dist/Wavelet.apk
+/backup-before-sound-fix
+fix-check.log
+*.keystore
+*.jks
+push-to-github.log
+!/dist/Wavelet.exe

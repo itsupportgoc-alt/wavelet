@@ -1,0 +1,16 @@
+# Workspace metadata (not part of the wavelet project)
+agent-session.jsonl
+build-activity.log
+craft.json
+feed.json
+usage.json
+capture/
+checks/
+inbox/
+investigation.cany/
+pinned/
+reference/
+.cloud-attachments/
+.freebuff/
+
+# Keep app/ content tracked via app/.gitignore
