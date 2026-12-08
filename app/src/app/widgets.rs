@@ -66,14 +66,14 @@ pub fn lib_row(ui: &mut Ui, title: &str, sub: &str, art: Art, sel: bool) -> egui
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 60.0), Sense::click());
     let p = ui.painter().clone();
     if sel {
-        p.rect_filled(r, cr(6), Color32::from_white_alpha(22));
+        p.rect_filled(r, cr(6), Color32::from_rgb(42, 42, 42));
     } else if resp.hovered() {
-        p.rect_filled(r, cr(6), Color32::from_white_alpha(12));
+        p.rect_filled(r, cr(6), Color32::from_rgb(30, 30, 30));
     }
     let cv = Rect::from_min_size(pos2(r.left() + 8.0, r.center().y - 22.0), vec2(44.0, 44.0));
     draw_art(&p, cv, &art);
     let tw = r.width() - 72.0;
-    fit_text(&p, pos2(cv.right() + 12.0, r.center().y - 1.0), Align2::LEFT_BOTTOM, title, reg(15.0), if sel { ACCENT } else { TEXT }, tw);
+    fit_text(&p, pos2(cv.right() + 12.0, r.center().y - 1.0), Align2::LEFT_BOTTOM, title, reg(15.0), TEXT, tw);
     fit_text(&p, pos2(cv.right() + 12.0, r.center().y + 2.0), Align2::LEFT_TOP, sub, reg(12.5), SUBTLE, tw);
     resp
 }
@@ -100,7 +100,7 @@ pub fn chip(ui: &mut Ui, text: &str, sel: bool) -> egui::Response {
     let g = ui.painter().layout_no_wrap(text.to_string(), reg(14.0), TEXT);
     let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 28.0, 32.0), Sense::click());
     let p = ui.painter();
-    let fill = if sel { TEXT } else if resp.hovered() { Color32::from_white_alpha(40) } else { Color32::from_white_alpha(22) };
+    let fill = if sel { TEXT } else if resp.hovered() { Color32::from_rgb(58, 58, 58) } else { Color32::from_rgb(42, 42, 42) };
     p.rect_filled(r, cr(16), fill);
     p.text(r.center(), Align2::CENTER_CENTER, text, reg(14.0), if sel { BG } else { TEXT });
     resp
@@ -120,7 +120,7 @@ pub fn enter_pressed(ui: &Ui, r: &egui::Response) -> bool {
 }
 
 pub fn section_box(ui: &mut Ui, w: f32, add: impl FnOnce(&mut Ui)) {
-    Frame::new().fill(Color32::from_white_alpha(10)).corner_radius(cr(10)).inner_margin(Margin::same(20)).show(ui, |ui| {
+    Frame::new().fill(Color32::from_rgb(28, 28, 28)).corner_radius(cr(10)).inner_margin(Margin::same(20)).show(ui, |ui| {
         ui.set_width(w - 40.0);
         ui.set_min_height(180.0);
         ui.vertical(|ui| add(ui));
@@ -135,7 +135,7 @@ pub enum SliderEv {
 pub fn slider_bar(ui: &mut Ui, p: &Painter, bar: Rect, id: &str, frac: f32, enabled: bool) -> Option<SliderEv> {
     let resp = ui.interact(bar.expand2(vec2(6.0, 8.0)), Id::new(("slider", id)), Sense::click_and_drag());
     let hot = enabled && (resp.hovered() || resp.dragged());
-    p.rect_filled(bar, cr(2), Color32::from_white_alpha(50));
+    p.rect_filled(bar, cr(2), Color32::from_rgb(77, 77, 77));
     let fill = Rect::from_min_max(bar.min, pos2(bar.left() + bar.width() * frac, bar.bottom()));
     p.rect_filled(fill, cr(2), if hot { ACCENT } else { TEXT });
     if hot {

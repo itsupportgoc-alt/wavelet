@@ -1,18 +1,17 @@
 use eframe::egui::{
-    self, ecolor::Hsva, pos2, vec2, Color32, CornerRadius, FontFamily, FontId, Mesh, Painter, Pos2, Rect, Shape, Stroke,
+    self, pos2, vec2, Color32, CornerRadius, FontFamily, FontId, Mesh, Painter, Pos2, Rect, Shape, Stroke,
 };
 use std::sync::Arc;
 
-pub const BG: Color32 = Color32::from_rgb(10, 10, 14);
-pub const PANEL: Color32 = Color32::from_rgb(20, 20, 27);
-pub const CARD: Color32 = Color32::from_rgb(30, 30, 40);
-pub const CARD_HOVER: Color32 = Color32::from_rgb(40, 40, 54);
-pub const TEXT: Color32 = Color32::from_rgb(242, 242, 247);
-pub const SUBTLE: Color32 = Color32::from_rgb(158, 158, 176);
-pub const FAINT: Color32 = Color32::from_rgb(90, 90, 108);
-pub const ACCENT: Color32 = Color32::from_rgb(255, 122, 89);
-pub const ACCENT_HI: Color32 = Color32::from_rgb(255, 150, 120);
-pub const ACCENT2: Color32 = Color32::from_rgb(167, 139, 250);
+pub const BG: Color32 = Color32::from_rgb(0, 0, 0);
+pub const PANEL: Color32 = Color32::from_rgb(18, 18, 18);
+pub const CARD: Color32 = Color32::from_rgb(24, 24, 24);
+pub const CARD_HOVER: Color32 = Color32::from_rgb(40, 40, 40);
+pub const TEXT: Color32 = Color32::from_rgb(255, 255, 255);
+pub const SUBTLE: Color32 = Color32::from_rgb(179, 179, 179);
+pub const FAINT: Color32 = Color32::from_rgb(127, 127, 127);
+pub const ACCENT: Color32 = Color32::from_rgb(30, 215, 96);
+pub const ACCENT_HI: Color32 = Color32::from_rgb(59, 228, 119);
 
 pub fn cr(n: u8) -> CornerRadius {
     CornerRadius::same(n)
@@ -26,8 +25,33 @@ pub fn reg(size: f32) -> FontId {
     FontId::proportional(size)
 }
 
+/// HSV to an opaque colour, in the same space as the rest of the palette.
 pub fn hsv(h: f32, s: f32, v: f32) -> Color32 {
-    Hsva::new(h.rem_euclid(1.0), s, v, 1.0).into()
+    let h = h.rem_euclid(1.0) * 6.0;
+    let i = h.floor();
+    let f = h - i;
+    let p = v * (1.0 - s);
+    let q = v * (1.0 - s * f);
+    let t = v * (1.0 - s * (1.0 - f));
+    let (r, g, b) = match (i as i32) % 6 {
+        0 => (v, t, p),
+        1 => (q, v, p),
+        2 => (p, v, t),
+        3 => (p, q, v),
+        4 => (t, p, v),
+        _ => (v, p, q),
+    };
+    let c = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
+    Color32::from_rgb(c(r), c(g), c(b))
+}
+
+/// Tint at the top of a collection page: a dark, muted version of the cover colour.
+pub fn tint(hue: f32, sat: f32) -> Color32 {
+    if sat <= 0.001 {
+        PANEL
+    } else {
+        hsv(hue, (sat * 0.65).min(1.0), 0.32)
+    }
 }
 
 pub fn setup(ctx: &egui::Context) {
@@ -71,14 +95,14 @@ pub fn setup(ctx: &egui::Context) {
     v.menu_corner_radius = cr(8);
     v.window_stroke = Stroke::new(1.0_f32, CARD_HOVER);
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, CARD_HOVER);
-    v.widgets.inactive.bg_fill = CARD;
-    v.widgets.inactive.weak_bg_fill = CARD;
+    v.widgets.inactive.bg_fill = Color32::from_rgb(35, 35, 35);
+    v.widgets.inactive.weak_bg_fill = Color32::from_rgb(35, 35, 35);
     v.widgets.inactive.corner_radius = cr(8);
-    v.widgets.hovered.bg_fill = CARD_HOVER;
-    v.widgets.hovered.weak_bg_fill = CARD_HOVER;
+    v.widgets.hovered.bg_fill = Color32::from_rgb(48, 48, 48);
+    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(48, 48, 48);
     v.widgets.hovered.corner_radius = cr(8);
-    v.widgets.active.bg_fill = CARD_HOVER;
-    v.widgets.active.weak_bg_fill = CARD_HOVER;
+    v.widgets.active.bg_fill = Color32::from_rgb(58, 58, 58);
+    v.widgets.active.weak_bg_fill = Color32::from_rgb(58, 58, 58);
     v.widgets.active.corner_radius = cr(8);
     v.widgets.open.corner_radius = cr(8);
     style.visuals = v;
@@ -112,9 +136,9 @@ pub fn vgradient(p: &Painter, r: Rect, top: Color32, bottom: Color32) {
 pub fn cover(p: &Painter, r: Rect, hue: f32, seed: &str) {
     let p = p.with_clip_rect(r.intersect(p.clip_rect()));
     let h = crate::library::hue_of(seed);
-    let c1 = hsv(hue, 0.6, 0.85);
-    let c2 = hsv(hue + 0.08, 0.75, 0.5);
-    let c3 = hsv(hue - 0.06, 0.75, 0.28);
+    let c1 = hsv(hue, 0.55, 0.62);
+    let c2 = hsv(hue + 0.08, 0.7, 0.4);
+    let c3 = hsv(hue - 0.06, 0.7, 0.2);
     gradient4(&p, r, c1, c2, c2, c3);
     let s = r.width();
     let light = |a: u8| Color32::from_rgba_unmultiplied(255, 255, 255, a);
@@ -164,7 +188,7 @@ pub fn cover(p: &Painter, r: Rect, hue: f32, seed: &str) {
 
 /// Liked-songs style cover.
 pub fn liked_cover(p: &Painter, r: Rect) {
-    gradient4(p, r, Color32::from_rgb(120, 70, 240), Color32::from_rgb(200, 90, 200), Color32::from_rgb(90, 60, 200), ACCENT);
+    gradient4(p, r, Color32::from_rgb(69, 10, 245), Color32::from_rgb(130, 120, 245), Color32::from_rgb(69, 10, 245), Color32::from_rgb(196, 239, 217));
     heart(p, r.center(), r.width() * 0.32, TEXT, true);
 }
 

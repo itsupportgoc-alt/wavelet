@@ -48,9 +48,8 @@ impl WaveletApp {
     }
 
     fn home_view(&mut self, ui: &mut Ui) {
-        let first = self.user.as_ref().map(|u| u.display_name.split_whitespace().next().unwrap_or("").to_string()).unwrap_or_default();
         ui.add_space(4.0);
-        ui.label(RichText::new(format!("Welcome back, {first}")).font(bold(30.0)));
+        ui.label(RichText::new("Good evening").font(bold(30.0)));
         ui.add_space(14.0);
 
         let mut tiles: Vec<CardItem> = vec![CardItem { title: "Liked Songs".into(), subtitle: String::new(), art: Art::Liked, view: View::Liked }];
@@ -134,7 +133,7 @@ impl WaveletApp {
     fn quick_tile(&mut self, ui: &mut Ui, t: &CardItem, w: f32) {
         let (r, resp) = ui.allocate_exact_size(vec2(w, 64.0), Sense::click());
         let p = ui.painter().clone();
-        p.rect_filled(r, cr(6), if resp.hovered() { Color32::from_white_alpha(40) } else { Color32::from_white_alpha(18) });
+        p.rect_filled(r, cr(6), if resp.hovered() { Color32::from_rgb(50, 50, 50) } else { Color32::from_rgb(35, 35, 35) });
         let cvr = Rect::from_min_size(r.min, vec2(64.0, 64.0));
         draw_art(&p, cvr, &t.art);
         fit_text(&p, pos2(cvr.right() + 14.0, r.center().y), Align2::LEFT_CENTER, &t.title, bold(15.0), TEXT, w - 64.0 - if resp.hovered() { 76.0 } else { 24.0 });
@@ -189,7 +188,7 @@ impl WaveletApp {
         let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
         let p = ui.painter().clone();
         if resp.hovered() {
-            p.rect_filled(r, cr(8), Color32::from_white_alpha(14));
+            p.rect_filled(r, cr(8), Color32::from_rgb(39, 39, 39));
         }
         let pad = 10.0;
         let cvr = Rect::from_min_size(r.min + vec2(pad, pad), vec2(w - 2.0 * pad, w - 2.0 * pad));
@@ -352,7 +351,7 @@ impl WaveletApp {
             p.text(pos2(hr.left() + album_x, hr.center().y), Align2::LEFT_CENTER, "Album", reg(13.0), SUBTLE);
         }
         p.text(pos2(hr.right() - 30.0, hr.center().y), Align2::RIGHT_CENTER, "Time", reg(13.0), SUBTLE);
-        p.line_segment([pos2(hr.left(), hr.bottom()), pos2(hr.right(), hr.bottom())], Stroke::new(1.0_f32, Color32::from_white_alpha(20)));
+        p.line_segment([pos2(hr.left(), hr.bottom()), pos2(hr.right(), hr.bottom())], Stroke::new(1.0_f32, Color32::from_rgb(42, 42, 42)));
         ui.add_space(6.0);
         let time = ui.input(|i| i.time);
         let playlists: Vec<String> = self.data.playlists.iter().map(|p| p.name.clone()).collect();
@@ -366,7 +365,7 @@ impl WaveletApp {
             let is_cur = self.current.as_deref() == Some(id.as_str());
             let hovered = resp.hovered() || resp.context_menu_opened();
             if hovered {
-                p.rect_filled(r, cr(6), Color32::from_white_alpha(16));
+                p.rect_filled(r, cr(6), Color32::from_rgb(35, 35, 35));
             }
             let nc = pos2(r.left() + 22.0, r.center().y);
             let num_resp = ui.interact(Rect::from_center_size(nc, vec2(32.0, 32.0)), Id::new(("row_play", row, id)), Sense::click());
@@ -615,7 +614,7 @@ impl WaveletApp {
     fn section_title(&mut self, ui: &mut Ui, title: &str, note: &str, ids: &[String]) {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(title).font(bold(22.0)));
-            ui.label(RichText::new(note).color(TEXT));
+            ui.label(RichText::new(note).color(SUBTLE));
             if !ids.is_empty() {
                 ui.add_space(8.0);
                 if pill_button(ui, "Play all", 92.0, 30.0, ACCENT, BG).clicked() {
@@ -893,7 +892,7 @@ impl WaveletApp {
         let mut follow = None;
         for (i, (_, text)) in l.lines.iter().enumerate() {
             let now = cur == Some(i);
-            let col = if now || !l.timed { TEXT } else { Color32::from_white_alpha(165) };
+            let col = if now || !l.timed { TEXT } else { SUBTLE };
             let rt = RichText::new(text).font(if now { bold(21.0) } else { reg(17.0) }).color(col);
             let r = ui.add(egui::Label::new(rt).wrap());
             ui.add_space(if now { 9.0 } else { 4.0 });
@@ -956,6 +955,81 @@ impl WaveletApp {
         }
     }
 
+    /// "Updates" card: the installed version, and one click to install a newer one.
+    fn update_box(&mut self, ui: &mut Ui, w: f32) {
+        let (mut check, mut install, mut open) = (false, false, None::<String>);
+        let latest = self.update_latest.clone();
+        section_box(ui, w, |ui| {
+            ui.label(RichText::new("Updates").font(bold(18.0)));
+            ui.add_space(2.0);
+            ui.label(RichText::new(format!("Wavelet {} is installed.", crate::VERSION)).color(SUBTLE));
+            match self.update_state {
+                1 => {
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(RichText::new("Looking for a newer version…").color(SUBTLE));
+                    });
+                }
+                2 => {
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("You have the newest version.").color(SUBTLE));
+                }
+                3 => {
+                    if let Some(rel) = &latest {
+                        ui.add_space(6.0);
+                        ui.label(RichText::new(format!("Version {} is ready.", rel.version)).font(bold(17.0)).color(ACCENT));
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            let label = if cfg!(target_os = "android") { "Download update" } else { "Update and restart" };
+                            if pill_button(ui, label, 190.0, 38.0, ACCENT, BG).clicked() {
+                                install = true;
+                            }
+                            ui.add_space(6.0);
+                            if ui.add(egui::Button::new(RichText::new("What's new").color(SUBTLE)).frame(false)).clicked() {
+                                open = Some(rel.page.clone());
+                            }
+                        });
+                        let link = crate::update::download_url(rel);
+                        ui.add_space(6.0);
+                        ui.add(egui::Label::new(RichText::new(&link).size(11.5).color(SUBTLE)).selectable(true).truncate());
+                        if cfg!(target_os = "android") {
+                            if pill_button(ui, "Copy link", 90.0, 28.0, Color32::from_rgb(42, 42, 42), TEXT).clicked() {
+                                ui.ctx().copy_text(link.clone());
+                            }
+                            ui.label(RichText::new("The phone asks before it installs the new version.").color(SUBTLE).size(12.0));
+                        }
+                    }
+                }
+                4 => {
+                    if let Some(m) = &self.update_msg {
+                        ui.add_space(6.0);
+                        ui.label(RichText::new(m).color(Color32::from_rgb(255, 110, 110)));
+                    }
+                }
+                _ => {}
+            }
+            ui.add_space(8.0);
+            if ui.add(egui::Button::new(RichText::new("Check for updates").color(SUBTLE)).frame(false)).clicked() {
+                check = true;
+            }
+        });
+        if check {
+            self.pending.push(Action::CheckUpdates);
+        }
+        if install {
+            self.pending.push(Action::InstallUpdate);
+            if cfg!(target_os = "android") {
+                if let Some(url) = latest.as_ref().map(crate::update::download_url) {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                }
+            }
+        }
+        if let Some(u) = open {
+            ui.ctx().open_url(egui::OpenUrl::new_tab(u));
+        }
+    }
+
     fn account_view(&mut self, ui: &mut Ui) {
         let Some(user) = self.user.clone() else { return };
         let w = ui.available_width();
@@ -964,10 +1038,9 @@ impl WaveletApp {
         let p = ui.painter().clone();
         let rad = if narrow { 64.0 } else { 92.0 };
         let ac = if narrow { pos2(hr.center().x, hr.top() + 80.0) } else { pos2(hr.left() + 96.0, hr.center().y) };
-        p.circle_filled(ac + vec2(0.0, 6.0), rad, Color32::from_black_alpha(80));
-        p.circle_filled(ac, rad, hsv(library::hue_of(&user.username), 0.55, 0.9));
+        p.circle_filled(ac, rad, Color32::from_rgb(36, 36, 36));
         let initial = user.display_name.chars().next().unwrap_or('?').to_uppercase().to_string();
-        p.text(ac, Align2::CENTER_CENTER, initial, bold(rad * 0.85), BG);
+        p.text(ac, Align2::CENTER_CENTER, initial, bold(rad * 0.85), TEXT);
         let meta = format!("{} playlists · {} liked songs · Listening since {}", self.data.playlists.len(), self.data.liked.len(), member_since(user.created));
         if narrow {
             let y = ac.y + rad + 20.0;
@@ -1039,6 +1112,8 @@ impl WaveletApp {
                 self.acct_msg = Some(("Name saved.".into(), true));
             }
         }
+        ui.add_space(16.0);
+        self.update_box(ui, w);
         ui.add_space(16.0);
         self.full_songs_box(ui, w);
         ui.add_space(16.0);

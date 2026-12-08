@@ -6,7 +6,7 @@ Wavelet is an ad-free music player built with Rust and egui. It runs on Windows 
 
 ## Download for Windows
 
-**[Download Wavelet.exe for Windows (version 0.11.0)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.exe)**
+**[Download Wavelet.exe for Windows (version 0.11.1)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.exe)**
 
 How to install:
 
@@ -18,7 +18,9 @@ Works on Windows 10 and 11, 64-bit. Nothing else needs installing: the app keeps
 
 ## Download for Android
 
-**[⬇ Download Wavelet.apk (version 0.11.0)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.apk)**
+**[⬇ Download Wavelet.apk (version 0.11.1)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.apk)**
+
+New in 0.11.1: Wavelet wears the look of the music app everyone knows — a black page, deep grey panels, green play buttons and a search bar on every page. Updates are built in: the app tells you when a newer version exists, and on Windows one click installs it and starts the new one.
 
 New in 0.11.0: Wavelet now reads Spotify's own catalogue. The top hits on Home are Spotify's real charts (Today's Top Hits and Top 50 Global), and searching looks things up on Spotify, so the songs you find are the songs people actually listen to — and each one still plays in full.
 
@@ -31,6 +33,15 @@ How to install:
 3. Tap **Install**, then open **Wavelet**.
 
 Works on Android 8.0 or newer, on 64-bit phones (most phones from 2017 onward).
+
+## Updates
+
+Wavelet asks GitHub for a newer version each time it starts, and shows what it finds on your Profile page, under **Updates**.
+
+- **Windows:** press **Update and restart**. The app downloads the new `Wavelet.exe`, puts it in place of the old one and starts again. If the computer's security software blocks that, use the download link above instead.
+- **Android:** press **Download update**, then open the downloaded file and tap **Install**. Android always asks before it installs an app from outside the Play Store.
+
+Every version is also listed on the [releases page](https://github.com/itsupportgoc-alt/wavelet/releases).
 
 ## Screenshots
 

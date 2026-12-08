@@ -105,6 +105,7 @@ enum NetMsg {
     Catalog(String, Result<Vec<OnlineTrack>, String>),
     Hits(Result<Vec<OnlineTrack>, String>),
     Lyrics(String, Result<Lyrics, String>),
+    Update(Result<crate::update::Release, String>),
 
     Cover(String, Result<egui::ColorImage, String>),
     FullTool(Result<(), String>),
@@ -164,6 +165,8 @@ enum Action {
     RemoveFolder(usize),
     SaveKey(String),
     GetFullSongs,
+    CheckUpdates,
+    InstallUpdate,
 }
 
 pub struct WaveletApp {
@@ -252,6 +255,13 @@ pub struct WaveletApp {
     frames: u32,
     shot_requested: bool,
     fling: Fling,
+
+    /// Update check: 0 not asked yet, 1 asking, 2 up to date, 3 newer version found, 4 failed.
+    update_state: u8,
+    update_latest: Option<crate::update::Release>,
+    update_msg: Option<String>,
+    /// Set when an update is in place: the app closes so the new copy can run.
+    quit: bool,
 }
 
 impl WaveletApp {
@@ -335,7 +345,12 @@ impl WaveletApp {
             frames: 0,
             shot_requested: false,
             fling: Fling::default(),
+            update_state: 0,
+            update_latest: None,
+            update_msg: None,
+            quit: false,
         };
+        crate::update::clean_leftover();
         app.rebuild_index();
         if app.ephemeral {
             app.demo_session();
@@ -980,12 +995,45 @@ impl WaveletApp {
                     self.show_toast("Folder removed");
                 }
             }
+            Action::CheckUpdates => {
+                if self.update_state != 1 {
+                    self.update_state = 1;
+                    self.update_msg = None;
+                    self.spawn_net(|| NetMsg::Update(crate::update::check()));
+                }
+            }
+            #[cfg(not(target_os = "android"))]
+            Action::InstallUpdate => {
+                let Some(rel) = self.update_latest.clone() else { return };
+                match crate::update::install(&rel) {
+                    Ok(()) => self.quit = true,
+                    Err(e) => {
+                        self.update_state = 4;
+                        self.update_msg = Some(e);
+                    }
+                }
+            }
+            // The phone installs the download itself; the app only opens the page.
+            #[cfg(target_os = "android")]
+            Action::InstallUpdate => {}
         }
     }
 
     fn poll_net(&mut self, ctx: &Context) {
         while let Ok(msg) = self.net_rx.try_recv() {
             match msg {
+                NetMsg::Update(res) => match res {
+                    Ok(rel) => {
+                        let newer = crate::update::is_newer(crate::VERSION, &rel.version);
+                        self.update_latest = if newer { Some(rel) } else { None };
+                        self.update_state = if newer { 3 } else { 2 };
+                        self.update_msg = None;
+                    }
+                    Err(e) => {
+                        self.update_state = 4;
+                        self.update_msg = Some(e);
+                    }
+                },
                 NetMsg::Cover(url, res) => {
                     if let Ok(img) = res {
                         let tex = ctx.load_texture(url.clone(), img, egui::TextureOptions::LINEAR);
@@ -1128,6 +1176,11 @@ impl WaveletApp {
     // ---------------------------------------------------------------- frame
 
     fn tick(&mut self, ctx: &Context) {
+        // Ask GitHub once per run whether a newer Wavelet exists.
+        if self.update_state == 0 && self.user.is_some() {
+            self.update_state = 1;
+            self.spawn_net(|| NetMsg::Update(crate::update::check()));
+        }
         if self.playing && self.player.finished() {
             self.next(true);
         }
@@ -1288,7 +1341,7 @@ impl WaveletApp {
             .show(ctx, |ui| self.player_bar(ui));
 
         egui::SidePanel::left("side")
-            .exact_width(268.0)
+            .exact_width(280.0)
             .resizable(false)
             .show_separator_line(false)
             .frame(Frame::new().fill(BG).inner_margin(Margin { left: 8, right: 8, top: 8, bottom: 0 }))
@@ -1299,9 +1352,9 @@ impl WaveletApp {
             .show(ctx, |ui| {
                 let card = ui.max_rect();
                 let p = ui.painter().clone();
-                p.rect_filled(card, cr(10), PANEL);
+                p.rect_filled(card, cr(8), PANEL);
                 let (hue, sat) = self.view_tint();
-                rounded_top_gradient(&p, Rect::from_min_size(card.min, vec2(card.width(), 340.0f32.min(card.height()))), 10.0, hsv(hue, sat, 0.42), PANEL);
+                rounded_top_gradient(&p, Rect::from_min_size(card.min, vec2(card.width(), 340.0f32.min(card.height()))), 8.0, tint(hue, sat), PANEL);
                 ui.scope_builder(UiBuilder::new().max_rect(card), |ui| {
                     ui.set_clip_rect(card);
                     self.top_bar(ui);
@@ -1339,7 +1392,7 @@ impl WaveletApp {
                 let p = ui.painter().clone();
                 p.rect_filled(card, cr(0), PANEL);
                 let (hue, sat) = self.view_tint();
-                vgradient(&p, Rect::from_min_size(card.min, vec2(card.width(), 300.0f32.min(card.height()))), hsv(hue, sat, 0.42), PANEL);
+                vgradient(&p, Rect::from_min_size(card.min, vec2(card.width(), 300.0f32.min(card.height()))), tint(hue, sat), PANEL);
                 ui.scope_builder(UiBuilder::new().max_rect(card), |ui| {
                     ui.set_clip_rect(card);
                     self.top_bar(ui);
@@ -1415,7 +1468,7 @@ impl WaveletApp {
     fn tab_bar(&mut self, ui: &mut Ui) {
         let r = ui.max_rect();
         let p = ui.painter().clone();
-        p.line_segment([r.left_top(), r.right_top()], Stroke::new(1.0_f32, Color32::from_white_alpha(14)));
+        p.line_segment([r.left_top(), r.right_top()], Stroke::new(1.0_f32, Color32::from_rgb(40, 40, 40)));
         let tabs: [(&str, View); 4] = [("Home", View::Home), ("Search", View::Search), ("Your Library", View::Library), ("Profile", View::Account)];
         let w = r.width() / tabs.len() as f32;
         for (i, (label, v)) in tabs.iter().enumerate() {
@@ -1458,7 +1511,7 @@ impl WaveletApp {
             return;
         };
         let body = ui.interact(r, Id::new("mini_body"), Sense::click());
-        p.rect_filled(r, cr(8), hsv(t.hue, 0.45, 0.28));
+        p.rect_filled(r, cr(8), hsv(t.hue, 0.35, 0.26));
         let cv = Rect::from_min_size(pos2(r.left() + 8.0, r.center().y - 24.0), vec2(48.0, 48.0));
         let art = self.art_for(&t);
         draw_art(&p, cv, &art);
@@ -1485,7 +1538,7 @@ impl WaveletApp {
         let dur = self.player.duration();
         let frac = if dur > 0.0 { (self.player.position() / dur).clamp(0.0, 1.0) } else { 0.0 };
         let line = Rect::from_min_size(pos2(r.left() + 8.0, r.bottom() - 3.0), vec2(r.width() - 16.0, 2.0));
-        p.rect_filled(line, cr(1), Color32::from_white_alpha(50));
+        p.rect_filled(line, cr(1), Color32::from_rgb(77, 77, 77));
         p.rect_filled(Rect::from_min_size(line.min, vec2(line.width() * frac, 2.0)), cr(1), TEXT);
         if body.clicked() {
             self.pending.push(Action::Go(View::Queue));
@@ -1571,24 +1624,21 @@ impl WaveletApp {
     }
 
     fn view_tint(&self) -> (f32, f32) {
+        // Only collection pages (and the words page) carry a colour at the top, taken from their art.
         match &self.view {
-            View::Home => (0.72, 0.45),
-            View::Search => (0.6, 0.0),
-            View::Library => (0.06, 0.35),
-            View::Liked => (0.74, 0.65),
-            View::Playlist(i) => (self.data.playlists.get(*i).map(|p| p.hue).unwrap_or(0.0), 0.6),
-            View::Album(a) => (self.albums.iter().find(|x| &x.name == a).map(|x| x.hue).unwrap_or(0.0), 0.6),
-            View::Mix(i) => (self.mixes.get(*i).map(|m| m.hue).unwrap_or(0.0), 0.6),
-            View::Local => (0.48, 0.55),
-            View::Queue => (0.0, 0.0),
-            View::Lyrics => (0.72, 0.35),
-            View::Account => (0.05, 0.5),
+            View::Liked => (0.74, 0.7),
+            View::Playlist(i) => (self.data.playlists.get(*i).map(|p| p.hue).unwrap_or(0.0), 0.7),
+            View::Album(a) => (self.albums.iter().find(|x| &x.name == a).map(|x| x.hue).unwrap_or(0.0), 0.7),
+            View::Mix(i) => (self.mixes.get(*i).map(|m| m.hue).unwrap_or(0.0), 0.7),
+            View::Local => (0.48, 0.6),
+            View::Lyrics => (self.current.as_ref().and_then(|id| self.track(id)).map(|t| t.hue).unwrap_or(0.0), 0.7),
+            _ => (0.0, 0.0),
         }
     }
 
     fn sidebar(&mut self, ui: &mut Ui) {
         let p = ui.painter().clone();
-        Frame::new().fill(PANEL).corner_radius(cr(10)).inner_margin(Margin::symmetric(12, 10)).show(ui, |ui| {
+        Frame::new().fill(PANEL).corner_radius(cr(8)).inner_margin(Margin::symmetric(12, 10)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
             logo(&p, pos2(r.left() + 16.0, r.center().y), 14.0);
@@ -1604,9 +1654,12 @@ impl WaveletApp {
             }
         });
         ui.add_space(8.0);
-        Frame::new().fill(PANEL).corner_radius(cr(10)).inner_margin(Margin::symmetric(8, 10)).show(ui, |ui| {
+        // Reserve room for the button first, so the list scrolls instead of running under it.
+        let panel_h = ui.available_height();
+        Frame::new().fill(PANEL).corner_radius(cr(8)).inner_margin(Margin::symmetric(8, 10)).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.set_min_height(ui.available_height() - 20.0);
+            ui.set_min_height((panel_h - 20.0).max(0.0));
+            let list_h = (panel_h - 20.0 - 94.0).max(80.0);
             let w = ui.available_width();
             let (r, resp) = ui.allocate_exact_size(vec2(w - 40.0, 36.0), Sense::click());
             let sel = self.view == View::Library;
@@ -1627,8 +1680,7 @@ impl WaveletApp {
             }
             ui.add_space(4.0);
 
-            let list_h = ui.available_height() - 48.0;
-            ScrollArea::vertical().max_height(list_h.max(60.0)).auto_shrink([false, true]).show(ui, |ui| {
+            ScrollArea::vertical().max_height(list_h).auto_shrink([false, true]).show(ui, |ui| {
                 let liked_n = self.data.liked.len();
                 if lib_row(ui, "Liked Songs", &format!("Playlist · {liked_n} songs"), Art::Liked, self.view == View::Liked).clicked() {
                     self.pending.push(Action::Go(View::Liked));
@@ -1685,53 +1737,54 @@ impl WaveletApp {
             let r = Rect::from_center_size(c, vec2(32.0, 32.0));
             let enabled = if *left { !self.back.is_empty() } else { !self.forward.is_empty() };
             let resp = ui.interact(r, Id::new(("nav", i)), Sense::click());
-            p.circle_filled(c, 16.0, Color32::from_black_alpha(if resp.hovered() && enabled { 200 } else { 130 }));
+            p.circle_filled(c, 16.0, if resp.hovered() && enabled { Color32::from_rgb(44, 44, 44) } else { Color32::from_rgb(20, 20, 20) });
             chevron(&p, c, 18.0, if enabled { TEXT } else { FAINT }, *left);
             if resp.clicked() && enabled {
                 self.pending.push(if *left { Action::Back } else { Action::Forward });
             }
         }
         let narrow = bar.width() < 560.0;
-        if self.view == View::Search {
-            let right = if narrow { bar.right() - 14.0 } else { (bar.left() + 490.0).min(bar.right() - 180.0) };
+        // The search field sits in the top bar on every page.
+        if !narrow || self.view == View::Search {
+            let right = if narrow { bar.right() - 14.0 } else { (bar.left() + 578.0).min(bar.right() - 260.0) };
             let sr = Rect::from_min_max(pos2(bar.left() + 104.0, bar.center().y - 22.0), pos2(right, bar.center().y + 22.0));
-            p.rect_filled(sr, cr(22), CARD_HOVER);
-            search(&p, pos2(sr.left() + 24.0, sr.center().y), 18.0, SUBTLE, false);
-            let inner = Rect::from_min_max(pos2(sr.left() + 44.0, sr.center().y - 11.0), pos2(sr.right() - 16.0, sr.center().y + 11.0));
+            p.rect_filled(sr, cr(22), Color32::from_rgb(36, 36, 36));
+            p.rect_stroke(sr, cr(22), Stroke::new(1.0_f32, Color32::from_rgb(48, 48, 48)), egui::StrokeKind::Inside);
+            search(&p, pos2(sr.left() + 26.0, sr.center().y), 18.0, SUBTLE, false);
+            let inner = Rect::from_min_max(pos2(sr.left() + 48.0, sr.center().y - 11.0), pos2(sr.right() - 16.0, sr.center().y + 11.0));
             // The text box is placed on its own, so it doesn't pull the page below up under the bar.
             let mut field = ui.new_child(UiBuilder::new().max_rect(inner).layout(egui::Layout::centered_and_justified(egui::Direction::TopDown)));
-            let resp = field.add(TextEdit::singleline(&mut self.search).frame(false).hint_text("What do you want to listen to?").font(reg(15.0)).desired_width(inner.width()));
+            let resp = field.add(TextEdit::singleline(&mut self.search).frame(false).hint_text("What do you want to play?").font(reg(15.0)).desired_width(inner.width()));
             if self.focus_search {
                 resp.request_focus();
                 self.focus_search = false;
             }
+            if resp.changed() && self.view != View::Search {
+                self.pending.push(Action::Go(View::Search));
+            }
         }
         let Some(user) = self.user.clone() else { return };
+        let adfree = |p: &egui::Painter, r: Rect| {
+            p.rect_stroke(r, cr(16), Stroke::new(1.0_f32, Color32::from_rgb(120, 120, 120)), egui::StrokeKind::Inside);
+            p.circle_filled(pos2(r.left() + 17.0, r.center().y), 4.0, ACCENT);
+            p.text(pos2(r.left() + 28.0, r.center().y), Align2::LEFT_CENTER, "Ad-free", bold(13.0), TEXT);
+        };
         if narrow {
             if self.view != View::Search {
                 let badge = Rect::from_min_size(pos2(bar.right() - 14.0 - 92.0, bar.center().y - 15.0), vec2(92.0, 30.0));
-                p.rect_filled(badge, cr(15), Color32::from_black_alpha(120));
-                p.rect_stroke(badge, cr(15), Stroke::new(1.0_f32, ACCENT.gamma_multiply(0.7)), egui::StrokeKind::Inside);
-                p.circle_filled(pos2(badge.left() + 16.0, badge.center().y), 4.0, ACCENT);
-                p.text(pos2(badge.left() + 28.0, badge.center().y), Align2::LEFT_CENTER, "Ad-free", bold(13.0), TEXT);
+                adfree(&p, badge);
+                ui.interact(badge, Id::new("adfree"), Sense::hover()).on_hover_text("No ads. No interruptions between songs. Ever.");
             }
             return;
         }
-        let ac = pos2(bar.right() - 36.0, bar.center().y);
+        let ac = pos2(bar.right() - 30.0, bar.center().y);
         let ar = Rect::from_center_size(ac, vec2(36.0, 36.0));
         let aresp = ui.interact(ar, Id::new("avatar"), Sense::click()).on_hover_text(&user.display_name);
-        p.circle_filled(ac, 18.0, Color32::from_black_alpha(140));
-        p.circle_filled(ac, 14.0, hsv(library::hue_of(&user.username), 0.55, 0.9));
+        p.circle_filled(ac, 17.0, if aresp.hovered() { Color32::from_rgb(50, 50, 50) } else { Color32::from_rgb(36, 36, 36) });
         let initial = user.display_name.chars().next().unwrap_or('?').to_uppercase().to_string();
-        p.text(ac, Align2::CENTER_CENTER, initial, bold(14.0), BG);
-        if aresp.hovered() {
-            p.circle_stroke(ac, 18.0, Stroke::new(1.5_f32, TEXT));
-        }
-        let badge = Rect::from_min_size(pos2(ac.x - 30.0 - 92.0, bar.center().y - 15.0), vec2(92.0, 30.0));
-        p.rect_filled(badge, cr(15), Color32::from_black_alpha(120));
-        p.rect_stroke(badge, cr(15), Stroke::new(1.0_f32, ACCENT.gamma_multiply(0.7)), egui::StrokeKind::Inside);
-        p.circle_filled(pos2(badge.left() + 16.0, badge.center().y), 4.0, ACCENT);
-        p.text(pos2(badge.left() + 28.0, badge.center().y), Align2::LEFT_CENTER, "Ad-free", bold(13.0), TEXT);
+        p.text(ac, Align2::CENTER_CENTER, initial, bold(14.0), TEXT);
+        let badge = Rect::from_min_size(pos2(ac.x - 34.0 - 92.0, bar.center().y - 15.0), vec2(92.0, 30.0));
+        adfree(&p, badge);
         ui.interact(badge, Id::new("adfree"), Sense::hover()).on_hover_text("No ads. No interruptions between songs. Ever.");
 
         let popup_id = Id::new("acct_popup");
@@ -1959,8 +2012,8 @@ impl WaveletApp {
             .order(egui::Order::Foreground)
             .interactable(false)
             .show(ctx, |ui| {
-                Frame::new().fill(TEXT).corner_radius(cr(8)).inner_margin(Margin::symmetric(16, 10)).show(ui, |ui| {
-                    ui.label(RichText::new(msg).color(BG).font(bold(14.0)));
+                Frame::new().fill(Color32::from_rgb(46, 46, 46)).corner_radius(cr(8)).inner_margin(Margin::symmetric(16, 10)).show(ui, |ui| {
+                    ui.label(RichText::new(msg).color(TEXT).font(bold(14.0)));
                 });
             });
     }
@@ -1998,6 +2051,9 @@ impl eframe::App for WaveletApp {
         let actions = std::mem::take(&mut self.pending);
         for a in actions {
             self.apply(a);
+        }
+        if self.quit {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
         self.tick(ctx);
         self.handle_screenshot(ctx);
