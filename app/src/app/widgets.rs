@@ -13,6 +13,34 @@ pub fn draw_art(p: &Painter, r: Rect, art: &Art) {
     }
 }
 
+/// Draws a cover so its left edge follows the card's rounded corners, the way Spotify clips it.
+/// `outside` is the colour of the page behind the card, painted over the corner the cover pokes into.
+pub fn draw_art_left_rounded(p: &Painter, r: Rect, art: &Art, rad: f32, outside: Color32) {
+    let a = p.with_clip_rect(r.intersect(p.clip_rect()));
+    draw_art(&a, r, art);
+    if rad > 0.5 {
+        corner_wedge(&a, pos2(r.left(), r.top()), rad, outside, true);
+        corner_wedge(&a, pos2(r.left(), r.bottom()), rad, outside, false);
+    }
+}
+
+/// The sliver between a square corner and the rounded one that cuts it away.
+fn corner_wedge(p: &Painter, corner: Pos2, rad: f32, fill: Color32, top: bool) {
+    let n = 6;
+    let cy = if top { corner.y + rad } else { corner.y - rad };
+    let cx = corner.x + rad;
+    let mut pts = vec![corner];
+    for i in 0..=n {
+        let a = if top {
+            std::f32::consts::PI * 1.5 - std::f32::consts::FRAC_PI_2 * i as f32 / n as f32
+        } else {
+            std::f32::consts::FRAC_PI_2 + std::f32::consts::FRAC_PI_2 * i as f32 / n as f32
+        };
+        pts.push(pos2(cx + rad * a.cos(), cy + rad * a.sin()));
+    }
+    p.add(Shape::convex_polygon(pts, fill, Stroke::NONE));
+}
+
 pub fn fit_text(p: &Painter, pos: Pos2, anchor: Align2, s: &str, font: FontId, col: Color32, max_w: f32) -> Rect {
     let mut g = p.layout_no_wrap(s.to_string(), font.clone(), col);
     let mut n = s.chars().count();

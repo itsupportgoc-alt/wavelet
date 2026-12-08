@@ -70,7 +70,7 @@ impl WaveletApp {
             tiles.push(CardItem { title: a.name.clone(), subtitle: String::new(), art: Art::Cover(a.hue, a.name.clone()), view: View::Album(a.name.clone()) });
         }
         let w = ui.available_width();
-        let gap = if phone { 8.0 } else { 12.0 };
+        let gap = 8.0;
         let cols = if w > 900.0 { 3 } else { 2 };
         let tw = (w - gap * (cols as f32 - 1.0)) / cols as f32;
         for row in tiles.chunks(cols) {
@@ -80,7 +80,7 @@ impl WaveletApp {
                     self.quick_tile(ui, t, tw);
                 }
             });
-            ui.add_space(if phone { 2.0 } else { 4.0 });
+            ui.add_space(8.0);
         }
 
         ui.add_space(if phone { 14.0 } else { 20.0 });
@@ -133,16 +133,19 @@ impl WaveletApp {
 
     fn quick_tile(&mut self, ui: &mut Ui, t: &CardItem, w: f32) {
         // Two of these fit on a phone: shorter rows, and the label gets the whole width.
+        // Spotify's tile: rounded card, the cover filling the left edge and clipped to the
+        // card's corners, and a bold label a little further in.
         let small = w < 260.0;
         let h = if small { 56.0 } else { 64.0 };
+        let rad = if small { 6 } else { 8 };
         let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
         let p = ui.painter().clone();
-        p.rect_filled(r, cr(4), if resp.hovered() { Color32::from_rgb(50, 50, 50) } else { Color32::from_rgb(35, 35, 35) });
+        p.rect_filled(r, cr(rad), if resp.hovered() { Color32::from_rgb(48, 48, 48) } else { Color32::from_rgb(35, 35, 35) });
         let cvr = Rect::from_min_size(r.min, vec2(h, h));
-        draw_art(&p, cvr, &t.art);
-        let gap = if small { 10.0 } else { 14.0 };
+        draw_art_left_rounded(&p, cvr, &t.art, rad as f32, PANEL);
+        let gap = if small { 12.0 } else { 16.0 };
         let reserve = if resp.hovered() { 44.0 } else { 8.0 };
-        fit_text(&p, pos2(cvr.right() + gap, r.center().y), Align2::LEFT_CENTER, &t.title, bold(if small { 14.0 } else { 15.0 }), TEXT, w - h - gap - reserve);
+        fit_text(&p, pos2(cvr.right() + gap, r.center().y), Align2::LEFT_CENTER, &t.title, bold(if small { 14.5 } else { 15.5 }), TEXT, w - h - gap - reserve);
         let ids = self.ids_for(&t.view);
         let playing_this = self.playing && !ids.is_empty() && self.context == ids;
         if resp.hovered() || playing_this {

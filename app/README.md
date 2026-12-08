@@ -6,7 +6,7 @@ Wavelet is an ad-free music player built with Rust and egui. It runs on Windows 
 
 ## Download for Windows
 
-**[Download Wavelet.exe for Windows (version 0.11.4)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.exe)**
+**[Download Wavelet.exe for Windows (version 0.11.5)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.exe)**
 
 How to install:
 
@@ -18,7 +18,9 @@ Works on Windows 10 and 11, 64-bit. Nothing else needs installing: the app keeps
 
 ## Download for Android
 
-**[⬇ Download Wavelet.apk (version 0.11.4)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.apk)**
+**[⬇ Download Wavelet.apk (version 0.11.5)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.apk)**
+
+New in 0.11.5: The Home tiles are dressed the way Spotify draws them — a softer rounded card, the cover picture filling the left edge and clipped to the card's corners, a slightly larger label set a little further in, and tighter gaps between the tiles, on the phone and on the computer.
 
 New in 0.11.4: A sideways swipe that starts on a Home shelf now moves that row and nothing else — the page underneath no longer drifts or keeps gliding when you let go — and the shelves run out to the edges of the screen, so the card peeking in is cut by the edge instead of stopping short of it.
 
