@@ -120,9 +120,14 @@ pub fn enter_pressed(ui: &Ui, r: &egui::Response) -> bool {
 }
 
 pub fn section_box(ui: &mut Ui, w: f32, add: impl FnOnce(&mut Ui)) {
-    Frame::new().fill(Color32::from_rgb(28, 28, 28)).corner_radius(cr(10)).inner_margin(Margin::same(20)).show(ui, |ui| {
-        ui.set_width(w - 40.0);
-        ui.set_min_height(180.0);
+    // A phone box grows to its content and sits closer to the edges; the desktop keeps the tall tiles.
+    let phone = w < 560.0;
+    let pad = if phone { 16 } else { 20 };
+    Frame::new().fill(Color32::from_rgb(28, 28, 28)).corner_radius(cr(if phone { 8 } else { 10 })).inner_margin(Margin::same(pad)).show(ui, |ui| {
+        ui.set_width(w - pad as f32 * 2.0);
+        if !phone {
+            ui.set_min_height(180.0);
+        }
         ui.vertical(|ui| add(ui));
     });
 }

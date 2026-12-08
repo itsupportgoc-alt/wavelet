@@ -48,9 +48,10 @@ impl WaveletApp {
     }
 
     fn home_view(&mut self, ui: &mut Ui) {
-        ui.add_space(4.0);
-        ui.label(RichText::new("Good evening").font(bold(30.0)));
-        ui.add_space(14.0);
+        let phone = ui.available_width() < 560.0;
+        ui.add_space(if phone { 6.0 } else { 4.0 });
+        ui.label(RichText::new("Good evening").font(bold(if phone { 26.0 } else { 30.0 })));
+        ui.add_space(if phone { 10.0 } else { 14.0 });
 
         let mut tiles: Vec<CardItem> = vec![CardItem { title: "Liked Songs".into(), subtitle: String::new(), art: Art::Liked, view: View::Liked }];
         for (i, p) in self.data.playlists.iter().enumerate().take(3) {
@@ -69,7 +70,7 @@ impl WaveletApp {
             tiles.push(CardItem { title: a.name.clone(), subtitle: String::new(), art: Art::Cover(a.hue, a.name.clone()), view: View::Album(a.name.clone()) });
         }
         let w = ui.available_width();
-        let gap = 12.0;
+        let gap = if phone { 8.0 } else { 12.0 };
         let cols = if w > 900.0 { 3 } else { 2 };
         let tw = (w - gap * (cols as f32 - 1.0)) / cols as f32;
         for row in tiles.chunks(cols) {
@@ -79,10 +80,10 @@ impl WaveletApp {
                     self.quick_tile(ui, t, tw);
                 }
             });
-            ui.add_space(4.0);
+            ui.add_space(if phone { 2.0 } else { 4.0 });
         }
 
-        ui.add_space(20.0);
+        ui.add_space(if phone { 14.0 } else { 20.0 });
         self.home_hits(ui);
         self.home_real_music(ui);
         let mixes: Vec<CardItem> = self
@@ -131,12 +132,17 @@ impl WaveletApp {
     }
 
     fn quick_tile(&mut self, ui: &mut Ui, t: &CardItem, w: f32) {
-        let (r, resp) = ui.allocate_exact_size(vec2(w, 64.0), Sense::click());
+        // Two of these fit on a phone: shorter rows, and the label gets the whole width.
+        let small = w < 260.0;
+        let h = if small { 56.0 } else { 64.0 };
+        let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
         let p = ui.painter().clone();
-        p.rect_filled(r, cr(6), if resp.hovered() { Color32::from_rgb(50, 50, 50) } else { Color32::from_rgb(35, 35, 35) });
-        let cvr = Rect::from_min_size(r.min, vec2(64.0, 64.0));
+        p.rect_filled(r, cr(4), if resp.hovered() { Color32::from_rgb(50, 50, 50) } else { Color32::from_rgb(35, 35, 35) });
+        let cvr = Rect::from_min_size(r.min, vec2(h, h));
         draw_art(&p, cvr, &t.art);
-        fit_text(&p, pos2(cvr.right() + 14.0, r.center().y), Align2::LEFT_CENTER, &t.title, bold(15.0), TEXT, w - 64.0 - if resp.hovered() { 76.0 } else { 24.0 });
+        let gap = if small { 10.0 } else { 14.0 };
+        let reserve = if resp.hovered() { 44.0 } else { 8.0 };
+        fit_text(&p, pos2(cvr.right() + gap, r.center().y), Align2::LEFT_CENTER, &t.title, bold(if small { 14.0 } else { 15.0 }), TEXT, w - h - gap - reserve);
         let ids = self.ids_for(&t.view);
         let playing_this = self.playing && !ids.is_empty() && self.context == ids;
         if resp.hovered() || playing_this {
@@ -163,12 +169,13 @@ impl WaveletApp {
         if items.is_empty() {
             return;
         }
-        ui.add_space(8.0);
-        ui.label(RichText::new(title).font(bold(22.0)));
-        ui.add_space(8.0);
         let w = ui.available_width();
-        let gap = 12.0;
-        let cols = (((w + gap) / (180.0 + gap)).floor() as usize).max(2);
+        let phone = w < 560.0;
+        ui.add_space(if phone { 4.0 } else { 8.0 });
+        ui.label(RichText::new(title).font(bold(if phone { 20.0 } else { 22.0 })));
+        ui.add_space(if phone { 6.0 } else { 8.0 });
+        let gap = if phone { 8.0 } else { 12.0 };
+        let cols = if phone { 2 } else { (((w + gap) / (180.0 + gap)).floor() as usize).max(2) };
         let cw = (w - gap * (cols as f32 - 1.0)) / cols as f32;
         let take = if wrap { items.len() } else { cols.min(items.len()) };
         for row in items[..take].chunks(cols) {
@@ -178,24 +185,26 @@ impl WaveletApp {
                     self.card(ui, it, cw);
                 }
             });
-            ui.add_space(6.0);
+            ui.add_space(if phone { 2.0 } else { 6.0 });
         }
-        ui.add_space(14.0);
+        ui.add_space(if phone { 8.0 } else { 14.0 });
     }
 
     fn card(&mut self, ui: &mut Ui, it: &CardItem, w: f32) {
-        let h = w + 50.0;
+        // Cards on a phone are narrower: less padding, smaller words, a shorter card.
+        let small = w < 200.0;
+        let h = if small { w + 40.0 } else { w + 50.0 };
         let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
         let p = ui.painter().clone();
         if resp.hovered() {
             p.rect_filled(r, cr(8), Color32::from_rgb(39, 39, 39));
         }
-        let pad = 10.0;
+        let pad = if small { 8.0 } else { 10.0 };
         let cvr = Rect::from_min_size(r.min + vec2(pad, pad), vec2(w - 2.0 * pad, w - 2.0 * pad));
         p.rect_filled(cvr.translate(vec2(0.0, 4.0)), cr(6), Color32::from_black_alpha(60));
         draw_art(&p, cvr, &it.art);
-        fit_text(&p, pos2(cvr.left(), cvr.bottom() + 10.0), Align2::LEFT_TOP, &it.title, bold(15.0), TEXT, cvr.width());
-        fit_text(&p, pos2(cvr.left(), cvr.bottom() + 31.0), Align2::LEFT_TOP, &it.subtitle, reg(13.0), SUBTLE, cvr.width());
+        fit_text(&p, pos2(cvr.left(), cvr.bottom() + if small { 8.0 } else { 10.0 }), Align2::LEFT_TOP, &it.title, bold(if small { 13.5 } else { 15.0 }), TEXT, cvr.width());
+        fit_text(&p, pos2(cvr.left(), cvr.bottom() + if small { 26.0 } else { 31.0 }), Align2::LEFT_TOP, &it.subtitle, reg(if small { 11.5 } else { 13.0 }), SUBTLE, cvr.width());
         if resp.hovered() {
             let c = pos2(cvr.right() - 28.0, cvr.bottom() - 28.0);
             let pr = Rect::from_center_size(c, vec2(46.0, 46.0));
@@ -218,6 +227,8 @@ impl WaveletApp {
     fn collection_view(&mut self, ui: &mut Ui, kind: &str, title: String, sub: String, desc: String, art: Art, ids: Vec<String>, table: TableKind, playlist: Option<usize>) {
         let w = ui.available_width();
         if w < 560.0 {
+            // The art never sits against the edge of the screen when a page opens straight onto it.
+            ui.add_space(8.0);
             self.collection_header_narrow(ui, kind, &title, &sub, &desc, &art, playlist);
         } else {
         let (hr, _) = ui.allocate_exact_size(vec2(w, 220.0), Sense::hover());
@@ -344,21 +355,26 @@ impl WaveletApp {
         let show_album = show_album && w >= 600.0;
         let narrow = w < 560.0;
         let album_x = w * 0.52;
-        let (hr, _) = ui.allocate_exact_size(vec2(w, 32.0), Sense::hover());
-        p.text(pos2(hr.left() + 22.0, hr.center().y), Align2::CENTER_CENTER, "#", reg(13.0), SUBTLE);
-        p.text(pos2(hr.left() + 52.0, hr.center().y), Align2::LEFT_CENTER, "Title", reg(13.0), SUBTLE);
-        if show_album {
-            p.text(pos2(hr.left() + album_x, hr.center().y), Align2::LEFT_CENTER, "Album", reg(13.0), SUBTLE);
+        if narrow {
+            // A phone lists the songs straight away, the way Spotify does.
+            ui.add_space(2.0);
+        } else {
+            let (hr, _) = ui.allocate_exact_size(vec2(w, 32.0), Sense::hover());
+            p.text(pos2(hr.left() + 22.0, hr.center().y), Align2::CENTER_CENTER, "#", reg(13.0), SUBTLE);
+            p.text(pos2(hr.left() + 52.0, hr.center().y), Align2::LEFT_CENTER, "Title", reg(13.0), SUBTLE);
+            if show_album {
+                p.text(pos2(hr.left() + album_x, hr.center().y), Align2::LEFT_CENTER, "Album", reg(13.0), SUBTLE);
+            }
+            p.text(pos2(hr.right() - 30.0, hr.center().y), Align2::RIGHT_CENTER, "Time", reg(13.0), SUBTLE);
+            p.line_segment([pos2(hr.left(), hr.bottom()), pos2(hr.right(), hr.bottom())], Stroke::new(1.0_f32, Color32::from_rgb(42, 42, 42)));
+            ui.add_space(6.0);
         }
-        p.text(pos2(hr.right() - 30.0, hr.center().y), Align2::RIGHT_CENTER, "Time", reg(13.0), SUBTLE);
-        p.line_segment([pos2(hr.left(), hr.bottom()), pos2(hr.right(), hr.bottom())], Stroke::new(1.0_f32, Color32::from_rgb(42, 42, 42)));
-        ui.add_space(6.0);
         let time = ui.input(|i| i.time);
         let playlists: Vec<String> = self.data.playlists.iter().map(|p| p.name.clone()).collect();
 
         for (row, id) in ids.iter().enumerate() {
             let Some(t) = self.track(id).cloned() else { continue };
-            let (r, resp) = ui.allocate_exact_size(vec2(w, 56.0), Sense::click());
+            let (r, resp) = ui.allocate_exact_size(vec2(w, if narrow { 52.0 } else { 56.0 }), Sense::click());
             if !ui.is_rect_visible(r) {
                 continue;
             }
@@ -367,7 +383,9 @@ impl WaveletApp {
             if hovered {
                 p.rect_filled(r, cr(6), Color32::from_rgb(35, 35, 35));
             }
-            let nc = pos2(r.left() + 22.0, r.center().y);
+            if !narrow {
+                // The row number is a mouse affordance: on a phone the whole row plays.
+                let nc = pos2(r.left() + 22.0, r.center().y);
             let num_resp = ui.interact(Rect::from_center_size(nc, vec2(32.0, 32.0)), Id::new(("row_play", row, id)), Sense::click());
             if hovered || num_resp.hovered() {
                 if is_cur && self.playing {
@@ -383,15 +401,25 @@ impl WaveletApp {
             } else {
                 p.text(nc, Align2::CENTER_CENTER, format!("{}", row + 1), reg(15.0), if is_cur { ACCENT } else { SUBTLE });
             }
-            if num_resp.clicked() {
-                self.pending.push(if is_cur { Action::TogglePlay } else { Action::PlayList(play_ids.clone(), row) });
+                if num_resp.clicked() {
+                    self.pending.push(if is_cur { Action::TogglePlay } else { Action::PlayList(play_ids.clone(), row) });
+                }
             }
-            let cvr = Rect::from_min_size(pos2(r.left() + 48.0, r.center().y - 20.0), vec2(40.0, 40.0));
+            let art_sz = if narrow { 44.0 } else { 40.0 };
+            let art_x = if narrow { r.left() } else { r.left() + 48.0 };
+            let cvr = Rect::from_min_size(pos2(art_x, r.center().y - art_sz / 2.0), vec2(art_sz, art_sz));
             let art = self.art_for(&t);
             draw_art(&p, cvr, &art);
-            let title_w = if show_album { album_x - 110.0 } else { w - 230.0 };
-            fit_text(&p, pos2(cvr.right() + 12.0, r.center().y - 1.0), Align2::LEFT_BOTTOM, &t.title, reg(15.5), if is_cur { ACCENT } else { TEXT }, title_w);
-            let mut ax = cvr.right() + 12.0;
+            let title_w = if show_album {
+                album_x - 110.0
+            } else if narrow {
+                w - art_sz - 106.0
+            } else {
+                w - 230.0
+            };
+            let tx = cvr.right() + if narrow { 10.0 } else { 12.0 };
+            fit_text(&p, pos2(tx, r.center().y - 1.0), Align2::LEFT_BOTTOM, &t.title, if narrow { bold(14.5) } else { reg(15.5) }, if is_cur { ACCENT } else { TEXT }, title_w);
+            let mut ax = tx;
             if t.preview {
                 let g = p.layout_no_wrap("PREVIEW".into(), bold(9.5), BG);
                 let br = Rect::from_min_size(pos2(ax, r.center().y + 4.0), vec2(g.size().x + 8.0, 14.0));
@@ -399,22 +427,22 @@ impl WaveletApp {
                 p.galley(pos2(br.left() + 4.0, br.center().y - g.size().y / 2.0), g, BG);
                 ax = br.right() + 6.0;
             }
-            fit_text(&p, pos2(ax, r.center().y + 2.0), Align2::LEFT_TOP, &t.artist, reg(13.5), SUBTLE, title_w - (ax - cvr.right() - 12.0));
+            fit_text(&p, pos2(ax, r.center().y + 2.0), Align2::LEFT_TOP, &t.artist, reg(if narrow { 12.0 } else { 13.5 }), SUBTLE, title_w - (ax - tx));
             if show_album {
                 fit_text(&p, pos2(r.left() + album_x, r.center().y), Align2::LEFT_CENTER, &t.album, reg(14.0), SUBTLE, w - album_x - 140.0);
             }
             let liked = self.data.liked.contains(id);
-            let hc = pos2(r.right() - 100.0, r.center().y);
+            let hc = pos2(r.right() - if narrow { 62.0 } else { 100.0 }, r.center().y);
             let hresp = ui.interact(Rect::from_center_size(hc, vec2(28.0, 28.0)), Id::new(("row_like", row, id)), Sense::click());
             if liked {
-                heart(&p, hc, 10.0, ACCENT, true);
+                heart(&p, hc, if narrow { 12.0 } else { 10.0 }, ACCENT, true);
             } else if hovered || hresp.hovered() {
-                heart(&p, hc, 10.0, if hresp.hovered() { TEXT } else { SUBTLE }, false);
+                heart(&p, hc, if narrow { 12.0 } else { 10.0 }, if hresp.hovered() { TEXT } else { SUBTLE }, false);
             }
             if hresp.clicked() {
                 self.pending.push(Action::ToggleLike(id.clone()));
             }
-            p.text(pos2(r.right() - 30.0, r.center().y), Align2::RIGHT_CENTER, fmt_time(t.duration), reg(14.0), SUBTLE);
+            p.text(pos2(r.right() - if narrow { 4.0 } else { 30.0 }, r.center().y), Align2::RIGHT_CENTER, fmt_time(t.duration), reg(if narrow { 12.0 } else { 14.0 }), SUBTLE);
             if resp.double_clicked() || (narrow && resp.clicked()) {
                 self.pending.push(Action::PlayList(play_ids.clone(), row));
             }
@@ -472,24 +500,25 @@ impl WaveletApp {
     fn search_view(&mut self, ui: &mut Ui) {
         let q = self.search.trim().to_lowercase();
         if q.is_empty() {
-            ui.add_space(8.0);
-            ui.label(RichText::new("Browse all").font(bold(24.0)));
-            ui.add_space(12.0);
-            let genres: [(&str, f32); 7] = [("Electronic", 0.74), ("Chill", 0.11), ("Lo-fi", 0.53), ("Ambient", 0.03), ("Dance", 0.9), ("Made for you", 0.35), ("Local files", 0.48)];
             let w = ui.available_width();
-            let gap = 16.0;
+            let phone = w < 560.0;
+            ui.add_space(if phone { 2.0 } else { 8.0 });
+            ui.label(RichText::new("Browse all").font(bold(if phone { 22.0 } else { 24.0 })));
+            ui.add_space(if phone { 8.0 } else { 12.0 });
+            let genres: [(&str, f32); 7] = [("Electronic", 0.74), ("Chill", 0.11), ("Lo-fi", 0.53), ("Ambient", 0.03), ("Dance", 0.9), ("Made for you", 0.35), ("Local files", 0.48)];
+            let gap = if phone { 10.0 } else { 16.0 };
             let cols = (((w + gap) / (220.0 + gap)).floor() as usize).max(2);
             let tw = (w - gap * (cols as f32 - 1.0)) / cols as f32;
             for row in genres.chunks(cols) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = gap;
                     for (g, hue) in row {
-                        let (r, resp) = ui.allocate_exact_size(vec2(tw, tw * 0.55), Sense::click());
+                        let (r, resp) = ui.allocate_exact_size(vec2(tw, tw * if phone { 0.5 } else { 0.55 }), Sense::click());
                         let p = ui.painter().with_clip_rect(r);
-                        p.rect_filled(r, cr(8), hsv(*hue, 0.6, if resp.hovered() { 0.75 } else { 0.62 }));
+                        p.rect_filled(r, cr(if phone { 6 } else { 8 }), hsv(*hue, 0.6, if resp.hovered() { 0.75 } else { 0.62 }));
                         let art = Rect::from_min_size(pos2(r.right() - tw * 0.3, r.bottom() - tw * 0.26), vec2(tw * 0.32, tw * 0.32));
                         cover(&p, art, *hue + 0.05, g);
-                        p.text(r.left_top() + vec2(16.0, 14.0), Align2::LEFT_TOP, *g, bold(22.0), TEXT);
+                        p.text(r.left_top() + if phone { vec2(12.0, 10.0) } else { vec2(16.0, 14.0) }, Align2::LEFT_TOP, *g, bold(if phone { 18.0 } else { 22.0 }), TEXT);
                         if resp.clicked() {
                             if *g == "Made for you" {
                                 self.pending.push(Action::Go(View::Mix(0)));
@@ -612,12 +641,16 @@ impl WaveletApp {
 
     /// Section title with a "Play all" button.
     fn section_title(&mut self, ui: &mut Ui, title: &str, note: &str, ids: &[String]) {
+        // On a phone the note does not fit beside the title: the title alone, like Spotify.
+        let phone = ui.available_width() < 560.0;
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(title).font(bold(22.0)));
-            ui.label(RichText::new(note).color(SUBTLE));
+            ui.label(RichText::new(title).font(bold(if phone { 20.0 } else { 22.0 })));
+            if !phone {
+                ui.label(RichText::new(note).color(SUBTLE));
+            }
             if !ids.is_empty() {
                 ui.add_space(8.0);
-                if pill_button(ui, "Play all", 92.0, 30.0, ACCENT, BG).clicked() {
+                if pill_button(ui, "Play all", if phone { 82.0 } else { 92.0 }, if phone { 28.0 } else { 30.0 }, ACCENT, BG).clicked() {
                     self.pending.push(Action::PlayList(ids.to_vec(), 0));
                 }
             }
@@ -1034,26 +1067,26 @@ impl WaveletApp {
         let Some(user) = self.user.clone() else { return };
         let w = ui.available_width();
         let narrow = w < 560.0;
-        let (hr, _) = ui.allocate_exact_size(vec2(w, if narrow { 300.0 } else { 210.0 }), Sense::hover());
+        let (hr, _) = ui.allocate_exact_size(vec2(w, if narrow { 244.0 } else { 210.0 }), Sense::hover());
         let p = ui.painter().clone();
-        let rad = if narrow { 64.0 } else { 92.0 };
-        let ac = if narrow { pos2(hr.center().x, hr.top() + 80.0) } else { pos2(hr.left() + 96.0, hr.center().y) };
+        let rad = if narrow { 52.0 } else { 92.0 };
+        let ac = if narrow { pos2(hr.center().x, hr.top() + 78.0) } else { pos2(hr.left() + 96.0, hr.center().y) };
         p.circle_filled(ac, rad, Color32::from_rgb(36, 36, 36));
         let initial = user.display_name.chars().next().unwrap_or('?').to_uppercase().to_string();
         p.text(ac, Align2::CENTER_CENTER, initial, bold(rad * 0.85), TEXT);
         let meta = format!("{} playlists · {} liked songs · Listening since {}", self.data.playlists.len(), self.data.liked.len(), member_since(user.created));
         if narrow {
-            let y = ac.y + rad + 20.0;
-            p.text(pos2(hr.center().x, y), Align2::CENTER_TOP, "Profile", bold(13.0), TEXT);
-            fit_text(&p, pos2(hr.center().x, y + 20.0), Align2::CENTER_TOP, &user.display_name, bold(36.0), TEXT, w);
-            fit_text(&p, pos2(hr.center().x, y + 68.0), Align2::CENTER_TOP, &meta, reg(13.0), SUBTLE, w);
+            let y = ac.y + rad + 16.0;
+            p.text(pos2(hr.center().x, y), Align2::CENTER_TOP, "Profile", bold(12.0), SUBTLE);
+            fit_text(&p, pos2(hr.center().x, y + 18.0), Align2::CENTER_TOP, &user.display_name, bold(28.0), TEXT, w);
+            fit_text(&p, pos2(hr.center().x, y + 58.0), Align2::CENTER_TOP, &meta, reg(12.0), SUBTLE, w);
         } else {
             let tx = hr.left() + 220.0;
             p.text(pos2(tx, hr.center().y - 44.0), Align2::LEFT_BOTTOM, "Profile", bold(13.0), TEXT);
             fit_text(&p, pos2(tx, hr.center().y + 26.0), Align2::LEFT_BOTTOM, &user.display_name, bold(60.0), TEXT, hr.right() - tx);
             fit_text(&p, pos2(tx, hr.center().y + 54.0), Align2::LEFT_BOTTOM, &meta, reg(14.0), SUBTLE, hr.right() - tx);
         }
-        ui.add_space(20.0);
+        ui.add_space(if narrow { 12.0 } else { 20.0 });
 
         let box_w = if narrow { w } else { (w - 16.0) / 2.0 };
         let plan = |ui: &mut Ui| {
@@ -1089,7 +1122,7 @@ impl WaveletApp {
         let mut name = self.acct_name.clone();
         if narrow {
             plan(ui);
-            ui.add_space(12.0);
+            ui.add_space(10.0);
             edit(ui, &mut name);
         } else {
             ui.horizontal_top(|ui| {
@@ -1112,11 +1145,12 @@ impl WaveletApp {
                 self.acct_msg = Some(("Name saved.".into(), true));
             }
         }
-        ui.add_space(16.0);
+        let gap = if narrow { 10.0 } else { 16.0 };
+        ui.add_space(gap);
         self.update_box(ui, w);
-        ui.add_space(16.0);
+        ui.add_space(gap);
         self.full_songs_box(ui, w);
-        ui.add_space(16.0);
+        ui.add_space(gap);
         self.real_music_box(ui, w);
         if let Some((m, ok)) = &self.acct_msg {
             ui.add_space(10.0);

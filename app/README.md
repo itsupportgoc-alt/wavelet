@@ -6,7 +6,7 @@ Wavelet is an ad-free music player built with Rust and egui. It runs on Windows 
 
 ## Download for Windows
 
-**[Download Wavelet.exe for Windows (version 0.11.1)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.exe)**
+**[Download Wavelet.exe for Windows (version 0.11.2)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.exe)**
 
 How to install:
 
@@ -18,7 +18,9 @@ Works on Windows 10 and 11, 64-bit. Nothing else needs installing: the app keeps
 
 ## Download for Android
 
-**[⬇ Download Wavelet.apk (version 0.11.1)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.apk)**
+**[⬇ Download Wavelet.apk (version 0.11.2)](https://github.com/itsupportgoc-alt/wavelet/raw/main/app/dist/Wavelet.apk)**
+
+New in 0.11.2: The phone screens got a pass. The top bar now only appears when it holds something — the search field on Search, the way back on a page opened from a tab — so Home and Profile start right at the top. Home tiles are shorter and their labels no longer get cut off, song rows drop the number column and the header a phone can't use, the profile header is half as tall, and the mini player is a compact dark card above a slimmer tab bar.
 
 New in 0.11.1: Wavelet wears the look of the music app everyone knows — a black page, deep grey panels, green play buttons and a search bar on every page. Updates are built in: the app tells you when a newer version exists, and on Windows one click installs it and starts the new one.
 

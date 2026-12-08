@@ -1376,13 +1376,13 @@ impl WaveletApp {
     fn phone_ui(&mut self, ctx: &Context) {
         let top_inset: i8 = if cfg!(target_os = "android") { 30 } else { 0 };
         egui::TopBottomPanel::bottom("tabs")
-            .exact_height(64.0)
+            .exact_height(56.0)
             .frame(Frame::new().fill(BG))
             .show_separator_line(false)
             .show(ctx, |ui| self.tab_bar(ui));
         egui::TopBottomPanel::bottom("mini")
-            .exact_height(72.0)
-            .frame(Frame::new().fill(BG).inner_margin(Margin { left: 8, right: 8, top: 6, bottom: 2 }))
+            .exact_height(64.0)
+            .frame(Frame::new().fill(BG).inner_margin(Margin { left: 6, right: 6, top: 4, bottom: 2 }))
             .show_separator_line(false)
             .show(ctx, |ui| self.mini_player(ui));
         egui::CentralPanel::default()
@@ -1395,7 +1395,13 @@ impl WaveletApp {
                 vgradient(&p, Rect::from_min_size(card.min, vec2(card.width(), 300.0f32.min(card.height()))), tint(hue, sat), PANEL);
                 ui.scope_builder(UiBuilder::new().max_rect(card), |ui| {
                     ui.set_clip_rect(card);
-                    self.top_bar(ui);
+                    // On a phone the bar only shows when it holds something: the search field on
+                    // Search, the way back on a page opened from one of the tabs.
+                    let bar_needed = self.view == View::Search
+                        || (!self.back.is_empty() && !matches!(self.view, View::Home | View::Library | View::Account));
+                    if bar_needed {
+                        self.top_bar(ui);
+                    }
                     let key = format!("{:?}", self.view);
                     // Flick scrolling: when the finger lifts, the page keeps gliding and slows down
                     // gently, like other phone apps (otherwise it stops dead under the finger).
@@ -1426,7 +1432,7 @@ impl WaveletApp {
                         area = area.vertical_scroll_offset(y);
                     }
                     let out = area.show(ui, |ui| {
-                        Frame::new().inner_margin(Margin { left: 14, right: 14, top: 0, bottom: 24 }).show(ui, |ui| {
+                        Frame::new().inner_margin(Margin { left: 16, right: 16, top: 0, bottom: 24 }).show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             self.view_content_safe(ui);
                         });
@@ -1479,7 +1485,7 @@ impl WaveletApp {
                 (a, b) => a == b,
             };
             let col = if sel || resp.hovered() { TEXT } else { SUBTLE };
-            let c = pos2(cell.center().x, cell.top() + 22.0);
+            let c = pos2(cell.center().x, cell.top() + 18.0);
             match i {
                 0 => crate::theme::home(&p, c, 20.0, col, sel),
                 1 => search(&p, c, 20.0, col, sel),
@@ -1489,7 +1495,7 @@ impl WaveletApp {
                     crate::theme::arc(&p, pos2(c.x, c.y + 10.0), 9.0, std::f32::consts::PI, std::f32::consts::TAU, Stroke::new(1.8_f32, col));
                 }
             }
-            p.text(pos2(c.x, cell.top() + 44.0), Align2::CENTER_CENTER, *label, if sel { bold(11.5) } else { reg(11.5) }, col);
+            p.text(pos2(c.x, cell.top() + 39.0), Align2::CENTER_CENTER, *label, if sel { bold(10.5) } else { reg(10.5) }, col);
             if resp.clicked() {
                 self.pending.push(Action::Go(v.clone()));
             }
@@ -1511,33 +1517,34 @@ impl WaveletApp {
             return;
         };
         let body = ui.interact(r, Id::new("mini_body"), Sense::click());
-        p.rect_filled(r, cr(8), hsv(t.hue, 0.35, 0.26));
-        let cv = Rect::from_min_size(pos2(r.left() + 8.0, r.center().y - 24.0), vec2(48.0, 48.0));
+        // A plain dark card the height of one list row, as on Spotify's phone player.
+        p.rect_filled(r, cr(6), Color32::from_rgb(40, 40, 40));
+        let cv = Rect::from_min_size(pos2(r.left() + 5.0, r.center().y - 21.0), vec2(42.0, 42.0));
         let art = self.art_for(&t);
         draw_art(&p, cv, &art);
-        let tw = r.width() - 64.0 - 110.0;
-        fit_text(&p, pos2(cv.right() + 12.0, r.center().y - 1.0), Align2::LEFT_BOTTOM, &t.title, bold(14.0), TEXT, tw);
-        fit_text(&p, pos2(cv.right() + 12.0, r.center().y + 2.0), Align2::LEFT_TOP, &t.artist, reg(12.5), SUBTLE, tw);
+        let tw = r.width() - 52.0 - 88.0;
+        fit_text(&p, pos2(cv.right() + 10.0, r.center().y - 1.0), Align2::LEFT_BOTTOM, &t.title, bold(13.0), TEXT, tw);
+        fit_text(&p, pos2(cv.right() + 10.0, r.center().y + 1.0), Align2::LEFT_TOP, &t.artist, reg(11.0), SUBTLE, tw);
         let liked = self.data.liked.contains(&t.id);
-        let hc = pos2(r.right() - 82.0, r.center().y);
+        let hc = pos2(r.right() - 68.0, r.center().y);
         let hresp = ui.interact(Rect::from_center_size(hc, vec2(40.0, 40.0)), Id::new("mini_like"), Sense::click());
-        heart(&p, hc, 11.5, if liked { ACCENT } else { TEXT }, liked);
+        heart(&p, hc, 10.5, if liked { ACCENT } else { SUBTLE }, liked);
         if hresp.clicked() {
             self.pending.push(Action::ToggleLike(t.id.clone()));
         }
-        let pc = pos2(r.right() - 34.0, r.center().y);
+        let pc = pos2(r.right() - 26.0, r.center().y);
         let presp = ui.interact(Rect::from_center_size(pc, vec2(44.0, 44.0)), Id::new("mini_play"), Sense::click());
         if self.playing {
-            pause(&p, pc, 20.0, TEXT);
+            pause(&p, pc, 15.0, TEXT);
         } else {
-            play(&p, pos2(pc.x + 1.0, pc.y), 20.0, TEXT);
+            play(&p, pos2(pc.x + 1.0, pc.y), 15.0, TEXT);
         }
         if presp.clicked() {
             self.pending.push(Action::TogglePlay);
         }
         let dur = self.player.duration();
         let frac = if dur > 0.0 { (self.player.position() / dur).clamp(0.0, 1.0) } else { 0.0 };
-        let line = Rect::from_min_size(pos2(r.left() + 8.0, r.bottom() - 3.0), vec2(r.width() - 16.0, 2.0));
+        let line = Rect::from_min_size(pos2(r.left() + 5.0, r.bottom() - 2.0), vec2(r.width() - 10.0, 2.0));
         p.rect_filled(line, cr(1), Color32::from_rgb(77, 77, 77));
         p.rect_filled(Rect::from_min_size(line.min, vec2(line.width() * frac, 2.0)), cr(1), TEXT);
         if body.clicked() {
@@ -1730,28 +1737,45 @@ impl WaveletApp {
     }
 
     fn top_bar(&mut self, ui: &mut Ui) {
-        let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 64.0), Sense::hover());
+        let phone = ui.available_width() < 560.0;
+        let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), if phone { 56.0 } else { 64.0 }), Sense::hover());
         let p = ui.painter().clone();
-        for (i, left) in [true, false].iter().enumerate() {
-            let c = pos2(bar.left() + 36.0 + i as f32 * 42.0, bar.center().y);
-            let r = Rect::from_center_size(c, vec2(32.0, 32.0));
-            let enabled = if *left { !self.back.is_empty() } else { !self.forward.is_empty() };
-            let resp = ui.interact(r, Id::new(("nav", i)), Sense::click());
-            p.circle_filled(c, 16.0, if resp.hovered() && enabled { Color32::from_rgb(44, 44, 44) } else { Color32::from_rgb(20, 20, 20) });
-            chevron(&p, c, 18.0, if enabled { TEXT } else { FAINT }, *left);
-            if resp.clicked() && enabled {
-                self.pending.push(if *left { Action::Back } else { Action::Forward });
+        if phone {
+            // The tab bar does the moving between pages on a phone; only the way back needs a button.
+            if !self.back.is_empty() {
+                let c = pos2(bar.left() + 26.0, bar.center().y);
+                let resp = ui.interact(Rect::from_center_size(c, vec2(40.0, 40.0)), Id::new("nav_phone_back"), Sense::click());
+                chevron(&p, c, 20.0, TEXT, true);
+                if resp.clicked() {
+                    self.pending.push(Action::Back);
+                }
+            }
+        } else {
+            for (i, left) in [true, false].iter().enumerate() {
+                let c = pos2(bar.left() + 36.0 + i as f32 * 42.0, bar.center().y);
+                let r = Rect::from_center_size(c, vec2(32.0, 32.0));
+                let enabled = if *left { !self.back.is_empty() } else { !self.forward.is_empty() };
+                let resp = ui.interact(r, Id::new(("nav", i)), Sense::click());
+                p.circle_filled(c, 16.0, if resp.hovered() && enabled { Color32::from_rgb(44, 44, 44) } else { Color32::from_rgb(20, 20, 20) });
+                chevron(&p, c, 18.0, if enabled { TEXT } else { FAINT }, *left);
+                if resp.clicked() && enabled {
+                    self.pending.push(if *left { Action::Back } else { Action::Forward });
+                }
             }
         }
-        let narrow = bar.width() < 560.0;
+        let narrow = phone;
         // The search field sits in the top bar on every page.
         if !narrow || self.view == View::Search {
-            let right = if narrow { bar.right() - 14.0 } else { (bar.left() + 578.0).min(bar.right() - 260.0) };
-            let sr = Rect::from_min_max(pos2(bar.left() + 104.0, bar.center().y - 22.0), pos2(right, bar.center().y + 22.0));
-            p.rect_filled(sr, cr(22), Color32::from_rgb(36, 36, 36));
-            p.rect_stroke(sr, cr(22), Stroke::new(1.0_f32, Color32::from_rgb(48, 48, 48)), egui::StrokeKind::Inside);
-            search(&p, pos2(sr.left() + 26.0, sr.center().y), 18.0, SUBTLE, false);
-            let inner = Rect::from_min_max(pos2(sr.left() + 48.0, sr.center().y - 11.0), pos2(sr.right() - 16.0, sr.center().y + 11.0));
+            let (left, right, half, icon, text_x) = if phone {
+                (bar.left() + if self.back.is_empty() { 12.0 } else { 48.0 }, bar.right() - 12.0, 19.0, 16.0, 38.0)
+            } else {
+                (bar.left() + 104.0, (bar.left() + 578.0).min(bar.right() - 260.0), 22.0, 18.0, 48.0)
+            };
+            let sr = Rect::from_min_max(pos2(left, bar.center().y - half), pos2(right, bar.center().y + half));
+            p.rect_filled(sr, cr(half as u8), Color32::from_rgb(36, 36, 36));
+            p.rect_stroke(sr, cr(half as u8), Stroke::new(1.0_f32, Color32::from_rgb(48, 48, 48)), egui::StrokeKind::Inside);
+            search(&p, pos2(sr.left() + if phone { 20.0 } else { 26.0 }, sr.center().y), icon, SUBTLE, false);
+            let inner = Rect::from_min_max(pos2(sr.left() + text_x, sr.center().y - 11.0), pos2(sr.right() - 14.0, sr.center().y + 11.0));
             // The text box is placed on its own, so it doesn't pull the page below up under the bar.
             let mut field = ui.new_child(UiBuilder::new().max_rect(inner).layout(egui::Layout::centered_and_justified(egui::Direction::TopDown)));
             let resp = field.add(TextEdit::singleline(&mut self.search).frame(false).hint_text("What do you want to play?").font(reg(15.0)).desired_width(inner.width()));
@@ -1764,19 +1788,15 @@ impl WaveletApp {
             }
         }
         let Some(user) = self.user.clone() else { return };
+        if narrow {
+            // Spotify's phone bar carries no badge; the plan is on the profile page.
+            return;
+        }
         let adfree = |p: &egui::Painter, r: Rect| {
             p.rect_stroke(r, cr(16), Stroke::new(1.0_f32, Color32::from_rgb(120, 120, 120)), egui::StrokeKind::Inside);
             p.circle_filled(pos2(r.left() + 17.0, r.center().y), 4.0, ACCENT);
             p.text(pos2(r.left() + 28.0, r.center().y), Align2::LEFT_CENTER, "Ad-free", bold(13.0), TEXT);
         };
-        if narrow {
-            if self.view != View::Search {
-                let badge = Rect::from_min_size(pos2(bar.right() - 14.0 - 92.0, bar.center().y - 15.0), vec2(92.0, 30.0));
-                adfree(&p, badge);
-                ui.interact(badge, Id::new("adfree"), Sense::hover()).on_hover_text("No ads. No interruptions between songs. Ever.");
-            }
-            return;
-        }
         let ac = pos2(bar.right() - 30.0, bar.center().y);
         let ar = Rect::from_center_size(ac, vec2(36.0, 36.0));
         let aresp = ui.interact(ar, Id::new("avatar"), Sense::click()).on_hover_text(&user.display_name);
